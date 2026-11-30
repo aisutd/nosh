@@ -18,6 +18,7 @@ Technologies include:
 
 - Python and JavaScript
 - React and Vite
+- Three.js, React Three Fiber, and Drei
 - FastAPI and MongoDB
 - YOLO, OpenCV, and EasyOCR
 - Hybrid RAG and vector search
@@ -25,8 +26,8 @@ Technologies include:
 
 ## Project folders
 
-- `Backend/` — FastAPI + MongoDB API
-- `Frontend/` — React web app (Vite)
+- `Backend/` — FastAPI and MongoDB API
+- `Frontend/` — React web app and interactive presentation
 - `Mobile/` — Expo app showing the web app with native camera, microphone, and speech playback
 - `Docker Folder/` — Docker files; not yet updated for this layout
 
@@ -113,6 +114,63 @@ silently opening another app on 5174.
 
 `VITE_API_URL` can override the backend address. Restart Vite after changing it.
 
+## Presentation demo
+
+NOSH includes an interactive presentation with a live app displayed inside an
+animated 3D phone built with Three.js, React Three Fiber, and Drei.
+
+After starting the web app, open:
+
+http://localhost:5173/presentation
+
+Keep the backend running to use scanning, recipe generation, inventory, and voice.
+
+### Guided walkthrough
+
+Open **Preparation → Open live phone** to sign in before presenting. Use
+**Check / Retry readiness** to check backend reachability and sign-in. The health
+endpoint alone does not verify MongoDB, model files, or Ollama. Prepare a scan
+photo/video and test microphone permissions before the talk.
+
+1. Begin the presentation and press **→** to introduce the problem.
+2. Open **Scan fridge** in the phone. Press → to explain training and video tracking.
+3. Scan ingredients, tap **Find Recipes**, and review substitutions. Press **→** to explain them.
+4. **Save** a recipe, open **Saved**, and select it.
+5. Adjust **Servings**, open **Steps**, and use a voice control or send a question.
+6. Mark the recipe cooked, then open **My inventory**. Only opening the inventory
+   screen reveals its presentation explanation.
+7. Press → for the future of NOSH, then the thank-you screen.
+
+**Hide bar** hides the top controls; use the small **Show bar** button to restore
+them. **H** toggles the bar when focus is outside the phone and text fields.
+
+**← / →** navigate explanations. At action checkpoints, →
+shows what to do in the phone instead of skipping ahead. Click outside the phone
+and controls before using arrow keys. Press **End** to jump to the wrap-up if you need to finish early.
+
+**Use sample demo** starts a separate, clearly labeled tomato-pasta walkthrough.
+Its scanning and voice replies are simulated; it makes no backend requests and
+never changes your account or real inventory. **Reset sample** clears sample
+state only. **Return to live app** restores the still-mounted live phone; any
+live voice conversation is paused when switching to samples. **Reset presentation**
+resets the talk without clearing the live app.
+
+### Presentation checks
+
+With Vite running, run `node Frontend/tests/presentation-smoke.cjs` from the repo
+root with `NODE_PATH` pointing to a Playwright installation and Chrome installed.
+The test uses isolated API fixtures, not a real account, and covers the live UI
+walkthrough, retry states, sample isolation/reset, inventory gating, keyboard
+navigation, and desktop/mobile layouts.
+
+### Dependencies
+
+The presentation dependencies are included in `Frontend/package.json` and
+installed by `npm ci`.
+
+When changing dependencies, commit both `Frontend/package.json` and
+`Frontend/package-lock.json`. Do not commit `node_modules/`.
+
 ## Run the phone app
 
 In another terminal, from the repository root:
@@ -198,3 +256,5 @@ docker compose ps
 
 - Never commit `.env` files or API keys.
 - Keep private model weights and generated scan outputs out of commits.
+- Commit dependency manifests and lockfiles when dependencies change.
+- Do not commit virtual environments or `node_modules/`.
