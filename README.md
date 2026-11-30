@@ -139,7 +139,10 @@ photo/video and test microphone permissions before the talk.
 5. Adjust **Servings**, open **Steps**, and use a voice control or send a question.
 6. Mark the recipe cooked, then open **My inventory**. Only opening the inventory
    screen reveals its presentation explanation.
-7. Press → for team challenges, future work, and the thank-you screen.
+7. Press → for the future of NOSH, then the thank-you screen.
+
+**Hide bar** hides the top controls; use the small **Show bar** button to restore
+them. **H** toggles the bar when focus is outside the phone and text fields.
 
 **← / →** navigate explanations. At action checkpoints, →
 shows what to do in the phone instead of skipping ahead. Click outside the phone

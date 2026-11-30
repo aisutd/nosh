@@ -41,11 +41,23 @@ const recipe = { id: 'pasta', title: 'Tomato basil pasta', ingredients: ['200 g 
   await page.goto(`${origin}/presentation`);
   const heading = name => page.getByRole('heading', { name, exact: true });
   const live = page.frameLocator('iframe[title="NOSH live app"]');
+  const originalFrame = page.frames().find(frame => frame.url().endsWith('/intro'));
+  await page.getByRole('button', { name: 'Hide bar', exact: true }).click();
+  assert.equal(await page.locator('#presenter-toolbar').isVisible(), false);
+  await page.getByRole('button', { name: 'Show bar', exact: true }).click();
+  assert.equal(await page.locator('#presenter-toolbar').isVisible(), true);
+  await page.keyboard.press('h');
+  assert.equal(await page.locator('#presenter-toolbar').isVisible(), false);
+  await page.keyboard.press('h');
+  assert.equal(await page.locator('#presenter-toolbar').isVisible(), true);
+  if (originalFrame) assert(page.frames().includes(originalFrame));
+
   await page.getByRole('button', { name: 'Preparation', exact: true }).click();
   await page.getByRole('button', { name: 'Check / Retry readiness' }).click();
   await page.getByText('Account: Signed in as Presenter').waitFor();
   await page.getByRole('button', { name: 'Close preparation' }).click();
-  await page.getByRole('button', { name: 'Begin presentation' }).click();
+  await page.getByRole('main', { name: 'NOSH guided presentation' }).focus();
+  await page.keyboard.press('ArrowRight');
   const next = async () => {
     await page.getByRole('main', { name: 'NOSH guided presentation' }).focus();
     await page.keyboard.press('ArrowRight');
@@ -118,7 +130,7 @@ const recipe = { id: 'pasta', title: 'Tomato basil pasta', ingredients: ['200 g 
   await heading('Keep track of what’s left.').waitFor();
   await sample.getByText('pasta: 200 g', { exact: true }).waitFor();
   await next();
-  await heading('What challenged us.').waitFor();
+  await heading('Where NOSH goes next.').waitFor();
   await sample.getByRole('heading', { name: 'Your AI cooking buddy.' }).waitFor();
   await page.screenshot({ path: '/tmp/nosh-guided-desktop.png' });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -137,13 +149,14 @@ const recipe = { id: 'pasta', title: 'Tomato basil pasta', ingredients: ['200 g 
   await page.keyboard.press('End');
   await page.evaluate(() => window.postMessage({ type: 'nosh-demo', kind: 'navigation', path: '/inventory' }, location.origin));
   await page.waitForTimeout(100);
-  await heading('What challenged us.').waitFor();
+  await heading('Where NOSH goes next.').waitFor();
   await live.getByRole('heading', { name: 'Your AI cooking buddy.' }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('access_token')), 'test-token');
-  await next(); await heading('Where NOSH goes next.').waitFor();
   await next(); await heading('Thank you.').waitFor();
   // Keyboard storytelling, rapid genuine iframe events, and rejection of forged origins.
-  await page.getByRole('button', { name: 'Back to start', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Back to start', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Reset presentation', exact: true }).click();
+  await next();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByRole('main', { name: 'NOSH guided presentation' }).focus();
   await page.keyboard.press('ArrowRight');

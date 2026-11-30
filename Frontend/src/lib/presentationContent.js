@@ -67,11 +67,6 @@ export const presentationContent = {
     points: ['Save recipes for later', 'Set preferences and guidance level', 'Record cooking feedback'],
     note: 'Bao’s challenge: understanding password hashing and signed token authentication.',
   },
-  challenges: {
-    nav: 'Challenges', label: 'LESSONS FROM THE TEAM', title: 'What challenged us.',
-    description: 'The work spanned model quality, recipe adaptation, authentication, and communication across the team.',
-    points: ['Bao · Password hashing & signed tokens', 'Rishi · Voice delay vs. accuracy', 'Lakshana · False positives & missed detections', 'Sean · Correct substitutions', 'Joshua · Role clarity & communication', 'Aakash · Serving-size integration'],
-  },
   future: {
     nav: 'Next steps', label: 'FUTURE IMPLEMENTATION', title: 'Where NOSH goes next.',
     description: 'Broaden ingredient coverage and make cooking support more reliable and personal.',
@@ -91,9 +86,9 @@ export const chapters = [
   { id: 'recipes', label: 'Recipes', sections: ['rag', 'substitutions', 'saving'] },
   { id: 'cooking', label: 'Cooking', sections: ['servings', 'voice'] },
   { id: 'inventory', label: 'Inventory', sections: ['inventory'] },
-  { id: 'wrapup', label: 'Wrap-up', sections: ['challenges', 'future', 'ending'] },
+  { id: 'wrapup', label: 'Wrap-up', sections: ['future', 'ending'] },
 ];
-export const nextStory = { title: 'intro', intro: 'problem', scan: 'training', training: 'video', rag: 'substitutions', inventory: 'challenges', challenges: 'future', future: 'ending' };
+export const nextStory = { title: 'intro', intro: 'problem', scan: 'training', training: 'video', rag: 'substitutions', inventory: 'future', future: 'ending' };
 export const nextAction = {
   problem: 'When you’re ready, tap Find recipes on the dashboard, then Scan fridge to begin the walkthrough.',
   video: 'Upload a photo or video, review the ingredients, then tap Find Recipes.',
@@ -102,7 +97,7 @@ export const nextAction = {
   saving: 'Open Saved, select your recipe, then adjust Servings.',
   servings: 'Open Steps, then use a voice control or send a cooking question.',
   voice: 'Mark as cooked, then open My inventory to show what remains.',
-  inventory: 'Review the quantities, then press → to discuss team challenges.',
+  inventory: 'Review the quantities, then press → to discuss the future of NOSH.',
 };
 export const chapterFor = page => chapters.find(chapter => chapter.sections.includes(page));
 // Only meaningful app actions change topics. Navigation never resets the story.

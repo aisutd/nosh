@@ -2,7 +2,7 @@ import './Presentation.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PresentationPhone from '../components/PresentationPhone';
 import { request, authHeaders } from '../lib/api';
-import { presentationContent, nextStory, nextAction, topicForEvent } from '../lib/presentationContent';
+import { presentationContent, nextStory, topicForEvent } from '../lib/presentationContent';
 
 export default function Presentation() {
   const [{ page }, setNavigation] = useState({ page: 'title', history: [] });
@@ -11,9 +11,15 @@ export default function Presentation() {
   const [sample, setSample] = useState(false);
   const [sampleKey, setSampleKey] = useState(0);
   const [livePage, setLivePage] = useState('intro');
-  const [prompt, setPrompt] = useState('');
   const [statuses, setStatuses] = useState({});
   const [prepare, setPrepare] = useState(false);
+  const [toolbarHidden, setToolbarHidden] = useState(false);
+  const presentationRef = useRef(null);
+  const toggleToolbar = useCallback(() => {
+    setToolbarHidden(hidden => !hidden);
+    setPrepare(false);
+    presentationRef.current?.focus({ preventScroll: true });
+  }, []);
   const [checks, setChecks] = useState({ backend: 'Not checked', account: 'Not checked' });
   const [checking, setChecking] = useState(false);
   const frameRef = useRef(null);
@@ -24,7 +30,6 @@ export default function Presentation() {
 
   const select = useCallback(next => {
     setNavigation(current => current.page === next ? current : { page: next, history: [...current.history, current.page] });
-    setPrompt('');
   }, []);
   const back = useCallback(() => {
     setNavigation(current => {
@@ -32,11 +37,9 @@ export default function Presentation() {
       const previous = current.history.at(-1);
       return { page: previous === 'inventory' ? 'voice' : previous, history: current.history.slice(0, -1) };
     });
-    setPrompt('');
   }, []);
   const next = useCallback(() => {
     if (nextStory[page]) select(nextStory[page]);
-    else setPrompt(nextAction[page] || 'Use the app to continue, or press End to jump to the wrap-up.');
   }, [page, select]);
 
   useEffect(() => {
@@ -58,16 +61,19 @@ export default function Presentation() {
   }, [sample, showPhone, select]);
   useEffect(() => {
     function key(event) {
+      if (event.key.toLowerCase() === 'h' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat && !event.target.closest?.('input, select, textarea, [contenteditable]')) {
+        event.preventDefault(); toggleToolbar(); return;
+      }
       if (event.target.closest?.('button, input, select, textarea, a, [contenteditable]') || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
       if (event.key === 'ArrowRight') { event.preventDefault(); next(); }
-      if (event.key === 'End') { event.preventDefault(); select('challenges'); }
+      if (event.key === 'End') { event.preventDefault(); select('future'); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); back(); }
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [next, back, select]);
+  }, [next, back, select, toggleToolbar]);
   useEffect(() => {
-    if (!['intro', 'problem', 'challenges'].includes(page)) return;
+    if (!['intro', 'problem', 'future'].includes(page)) return;
     const frame = sample ? sampleFrameRef : frameRef;
     frame.current?.contentWindow?.postMessage(
       { type: 'nosh-demo-command', command: 'show-intro' }, window.location.origin);
@@ -96,20 +102,22 @@ export default function Presentation() {
       setPage('scan');
     } else setPage(livePage);
     setSample(!sample);
-    setStatuses({}); setHistory([]); setPrompt('');
+    setStatuses({}); setHistory([]);
   }
   function reset() {
     setSampleKey(key => key + 1);
     setPage(sample ? 'scan' : 'title');
-    setHistory([]); setStatuses({}); setPrompt('');
+    setHistory([]); setStatuses({});
   }
-  return <main className={`presentation guided-presentation${showPhone ? " presentation-started" : ""}`} tabIndex={-1} aria-label="NOSH guided presentation">
-    <header className="presenter-toolbar">
+  return <main ref={presentationRef} className={`presentation guided-presentation${showPhone ? " presentation-started" : ""}${toolbarHidden ? " toolbar-hidden" : ""}`} tabIndex={-1} aria-label="NOSH guided presentation">
+    <header id="presenter-toolbar" className="presenter-toolbar" hidden={toolbarHidden}>
       <strong>{sample ? 'SAMPLE DEMO · SIMULATED' : 'LIVE DEMO'}</strong>
       <button onClick={() => { setPrepare(value => !value); }}>Preparation</button>
       <button onClick={changeMode}>{sample ? 'Return to live app' : 'Use sample demo'}</button>
       <button onClick={reset}>Reset {sample ? 'sample' : 'presentation'}</button>
+      <button onClick={toggleToolbar} title="Hide controls (H)" aria-controls="presenter-toolbar" aria-expanded="true">Hide bar</button>
     </header>
+    {toolbarHidden && <button className="presenter-show-toolbar" onClick={toggleToolbar} title="Show controls (H)" aria-controls="presenter-toolbar" aria-expanded="false">Show bar</button>}
     {prepare && <aside className="presenter-preparation" aria-label="Presenter preparation">
       <h2>Before you present</h2>
       <p>Backend: {checks.backend}</p><p>Account: {checks.account}</p>
@@ -122,8 +130,7 @@ export default function Presentation() {
     {!showPhone && <section className="presentation-title-screen">
       <span className="presentation-title-label">YOUR AI COOKING BUDDY</span>
       <h1 className="presentation-title-logo">{page === 'title' ? 'nosh' : 'Thank you'}<span>.</span></h1>
-      <p className="presentation-title-tagline">{page === 'title' ? 'Present the story. Cook along with the demo.' : 'Questions?'}</p>
-      <button className="presentation-control" onClick={() => select('intro')}>{page === 'title' ? 'Begin presentation →' : 'Back to start'}</button>
+      <p className="presentation-title-tagline">{page === 'title' ? "Turn what’s in your kitchen into your next meal." : 'Questions?'}</p>
     </section>}
     <div className="presentation-layout" style={{ visibility: showPhone ? 'visible' : 'hidden' }} inert={!showPhone} aria-hidden={!showPhone}>
       <PresentationPhone frameRef={frameRef} sampleFrameRef={sampleFrameRef} started={showPhone} sample={sample} sampleKey={sampleKey} />
@@ -134,8 +141,7 @@ export default function Presentation() {
           <div className="presentation-features">{content.points.map(point => <span key={point}>{point}</span>)}</div>
           {content.note && <p className="presentation-note">{content.note}</p>}
         </div>}
-        <div className="presentation-next-action" role="status"><strong>Next demo action</strong><p>{prompt || nextAction[page] || 'Press → to continue the explanation.'}</p></div>
-        {Object.entries(statuses).filter(([, value]) => value.status !== 'success').map(([operation, value]) => <p key={operation} role={value.status === 'error' ? 'alert' : 'status'} className="presentation-operation">
+        {Object.entries(statuses).filter(([operation, value]) => value.status === 'error' && operation !== 'Recipe instructions').map(([operation, value]) => <p key={operation} role={value.status === 'error' ? 'alert' : 'status'} className="presentation-operation">
           {operation}: {value.message || value.status}. {value.status === 'error' && 'Retry the action in the phone, or choose Use sample demo.'}
         </p>)}
       </section>
