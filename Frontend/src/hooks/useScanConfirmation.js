@@ -6,6 +6,10 @@ export default function useScanConfirmation() {
   const dismiss = useCallback(() => setConfirmation(null), []);
   const confirm = useCallback((ingredients, media = null, simulated = false) => {
     const count = new Set(ingredients.map(name => name.trim().toLowerCase()).filter(Boolean)).size;
+    if (media === 'demo') {
+      setConfirmation({ id: ++sequence.current, message: `Loaded ${count} demo ingredients.` });
+      return;
+    }
     const prefix = media === 'image' ? 'Image uploaded and scanned.'
       : media === 'video' ? 'Video uploaded and scanned.' : 'Scan complete.';
     const result = count ? `Found ${count} ingredient${count === 1 ? '' : 's'}.`

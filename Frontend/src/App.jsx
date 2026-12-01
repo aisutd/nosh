@@ -21,6 +21,8 @@ import GenerateRecipe from "./components/GenerateRecipe.jsx";
 import Presentation from "./pages/Presentation";
 import { notifyDemo, installDemoInteractions, demoNavigation, demoStatus, onDemoIntroScreen } from "./lib/demo";
 
+import { DEMO_INGREDIENTS, isDemoAccount } from "./lib/demoAccount";
+
 // Backend address. Uses whatever host the page was opened from, so it works on localhost and on the LAN IP
 
 
@@ -38,7 +40,9 @@ function App() {
   const [ingredients, setIngredients] = useState([]);  // the pantry list
   const [ragSearch, setRagSearch] = useState(null);
   const [recipes, setRecipes] = useState([]);          // results from "Find Recipes" (shown in Swipe)
-  const [user, setUser] = useState(null);              // username, or null if logged out
+  const [account, setAccount] = useState(null);
+  const user = account?.username ?? null;
+  const demoAccount = isDemoAccount(account);
   const navigate = useNavigate();                      // lets us change pages from code
   useEffect(() => onDemoIntroScreen(() => navigate("/intro")), [navigate]);
   const [savedIds, setSavedIds] = useState([]);        // ids of the recipes this user saved
@@ -58,27 +62,26 @@ function App() {
 
 // ----- login / logout -----
 
-// Asks the backend who owns this token (returns the username)
+// Asks the backend who owns this token
 async function fetchMe(token) {
   const response = await fetch(`${API}/me`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) throw new Error("Not logged in");
-  const data = await response.json();
-  return data.username;
+  return response.json();
 }
 
 // Called by Auth.jsx after a successful login: store the token and set the user
 async function handleLogin(token) {
   localStorage.setItem("access_token", token);
-  setUser(await fetchMe(token));
+  setAccount(await fetchMe(token));
 }
 
 // Forget the token and clear everything that belongs to the user
 function handleLogout() {
   dismissScan();
   localStorage.removeItem("access_token");
-  setUser(null);
+  setAccount(null);
   setIngredients([]);
   setRecipes([]);
   setRagSearch(null);
@@ -93,10 +96,10 @@ useEffect(() => {
     const token = localStorage.getItem("access_token");
     if (!token) return;
     try {
-      setUser(await fetchMe(token));
+      setAccount(await fetchMe(token));
     } catch {
       localStorage.removeItem("access_token");   // expired or invalid token
-      setUser(null);
+      setAccount(null);
     }
   }
   restoreUser();
@@ -146,15 +149,16 @@ useEffect(() => {
   async function onScanResult(e) {
     if (!Array.isArray(e.detail) || !e.detail.every(item => typeof item === 'string')) return;
     try {
-      await addItems(e.detail);
-      confirmScan(e.detail);
+      const scannedItems = demoAccount ? DEMO_INGREDIENTS : e.detail;
+      await addItems(scannedItems);
+      confirmScan(scannedItems, demoAccount ? "demo" : null);
     } catch {
       setScanError("Scan completed, but the pantry could not be updated. Please retry.");
     }
   }
   window.addEventListener("nosh-scan", onScanResult);
   return () => window.removeEventListener("nosh-scan", onScanResult);   // cleanup so we don't add duplicate listeners
-}, [addItems, confirmScan]);
+}, [addItems, confirmScan, demoAccount]);
 
 useEffect(() => {
   function onScanStatus(event) {
@@ -273,69 +277,45 @@ function handleScanClick() {
   }
 }
 
-// A photo was picked in the browser: upload it to /scan and add the ingredients found
-async function handleScan(e) {
-  const picker = e.currentTarget;
-  const file = picker.files[0];
-  if (!file) return;
-  dismissScan();
-  setScanning(true); setScanError("");
-  demoStatus("Scan", "loading", "Analyzing photo");
-  try {
-    const form = new FormData(); form.append("image", file);
-    const response = await fetch(`${API}/scan`, { method: "POST", headers: authHeaders(), body: form });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(typeof data?.detail === "string" ? data.detail : "Photo scan failed.");
-    if (!Array.isArray(data?.ingredients) || !data.ingredients.every(item => typeof item === 'string')) {
-      throw new Error("The scan returned an invalid result. Please retry.");
-    }
-    await addItems(data.ingredients);
-    confirmScan(data.ingredients, "image");
-    demoStatus("Scan", "success");
-  } catch (error) {
-    setScanError(error.message || "Could not upload the photo.");
-    demoStatus("Scan", "error", error.message);
-  } finally { setScanning(false); picker.value = ""; }
-}
-
-async function handleVideoScan(event) {
-  const picker = event.currentTarget;
+async function uploadScan(picker, media, endpoint) {
   const file = picker.files?.[0];
   if (!file) return;
 
+  const description = media === "image" ? "photo" : "video";
   dismissScan();
   setScanning(true);
   setScanError("");
-  demoStatus("Scan", "loading", "Analyzing video");
+  demoStatus("Scan", "loading", `Analyzing ${description}`);
 
   try {
-    const form = new FormData();
-    form.append("video", file);
-
-    const response = await fetch(`${API}/scan-video`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: form,
-    });
-
-    const data = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      throw new Error(
-        typeof data?.detail === "string"
-          ? data.detail
-          : "Video scan failed."
-      );
+    let scannedItems = DEMO_INGREDIENTS;
+    try {
+      const form = new FormData();
+      form.append(media, file);
+      const response = await fetch(`${API}${endpoint}`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: form,
+      });
+      const data = await response.json().catch(() => null);
+      if (!demoAccount) {
+        if (!response.ok) {
+          const detail = data?.detail;
+          throw new Error(typeof detail === "string" ? detail : `${media === "image" ? "Photo" : "Video"} scan failed.`);
+        }
+        if (!Array.isArray(data?.ingredients) || !data.ingredients.every(item => typeof item === "string")) {
+          throw new Error("The scan returned an invalid result. Please retry.");
+        }
+        scannedItems = data.ingredients;
+      }
+    } catch (error) {
+      if (!demoAccount) throw error;
     }
-
-    if (!Array.isArray(data?.ingredients) || !data.ingredients.every(item => typeof item === 'string')) {
-      throw new Error("The scan returned an invalid result. Please retry.");
-    }
-    await addItems(data.ingredients);
-    confirmScan(data.ingredients, "video");
+    await addItems(scannedItems);
+    confirmScan(scannedItems, demoAccount ? "demo" : media);
     demoStatus("Scan", "success");
   } catch (error) {
-    setScanError(error.message || "Could not upload the video.");
+    setScanError(error.message || `Could not upload the ${description}.`);
     demoStatus("Scan", "error", error.message);
   } finally {
     setScanning(false);
@@ -365,14 +345,14 @@ async function handleVideoScan(event) {
         accept="image/*"
         capture="environment"
         ref={fileInput}
-        onChange={handleScan}
+        onChange={(event) => uploadScan(event.currentTarget, "image", "/scan")}
         hidden
       />
       <input
       type="file"
       accept="video/*"
       ref={videoFileInput}
-      onChange={handleVideoScan}
+      onChange={(event) => uploadScan(event.currentTarget, "video", "/scan-video")}
       hidden
       />
       <button
@@ -452,6 +432,7 @@ async function handleVideoScan(event) {
         <GenerateRecipe
           key={JSON.stringify([user, ingredients])}
           ingredients={ingredients}
+          demoAccount={demoAccount}
           onOptions={(data, context) => {
             setRecipes(data.recipes);
             setRagSearch({ ...context, message: data.message });

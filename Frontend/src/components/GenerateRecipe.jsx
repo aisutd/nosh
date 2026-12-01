@@ -1,19 +1,21 @@
 import { API, authHeaders } from '../lib/api';
 import { useEffect, useRef, useState } from "react";
 import { notifyDemo, demoStatus } from "../lib/demo";
+import { DEMO_INGREDIENTS, DEMO_QUERY } from "../lib/demoAccount";
 
-
-export default function GenerateRecipe({ ingredients, onOptions }) {
+export default function GenerateRecipe({ ingredients, onOptions, demoAccount }) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const activeRequest = useRef(null);
+  const searchIngredients = demoAccount ? DEMO_INGREDIENTS : ingredients;
+  const searchQuery = demoAccount ? DEMO_QUERY : "";
 
   useEffect(() => () => activeRequest.current?.abort(), []);
 
   async function generate(event) {
     event.preventDefault();
-    if (activeRequest.current || ingredients.length === 0) return;
+    if (activeRequest.current || searchIngredients.length === 0) return;
     notifyDemo("rag");
     demoStatus("Recipes", "loading", "Finding matching recipes");
     const controller = new AbortController();
@@ -25,7 +27,7 @@ export default function GenerateRecipe({ ingredients, onOptions }) {
       const response = await fetch(`${API}/recipes/options`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ ingredients, user_query: "" }),
+        body: JSON.stringify({ ingredients: searchIngredients, user_query: searchQuery }),
         signal: controller.signal,
       });
       const data = await response.json().catch(() => null);
@@ -35,7 +37,7 @@ export default function GenerateRecipe({ ingredients, onOptions }) {
       }
       if (!data?.status) throw new Error("The server returned an unexpected recipe response.");
       demoStatus("Recipes", "success");
-      onOptions(data, { ingredients: [...ingredients], user_query: "" });
+      onOptions(data, { ingredients: [...searchIngredients], user_query: searchQuery });
     } catch (err) {
       if (err.name !== "AbortError") {
         setError(err.message || "Could not reach the recipe service.");
@@ -52,7 +54,7 @@ export default function GenerateRecipe({ ingredients, onOptions }) {
   return (
     <section className="generated-recipe" data-demo-feature="rag">
       <form onSubmit={generate}>
-        <button className="btn-primary" type="submit" disabled={loading || ingredients.length === 0}>
+        <button className="btn-primary" type="submit" disabled={loading || searchIngredients.length === 0}>
           {loading ? "Finding a recipe…" : "Find Recipes"}
         </button>
       </form>
