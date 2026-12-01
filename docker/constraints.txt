@@ -1,0 +1,4 @@
+# Ultralytics also depends on the non-headless distribution. Avoid OpenCV 5
+# source builds and keep both distributions on the same compatible release.
+opencv-python==4.12.0.88
+opencv-python-headless==4.12.0.88

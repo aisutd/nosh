@@ -1,0 +1,77 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "NOSH Docker: Build",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "build",
+        "--pull"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "NOSH Docker: Initialize models and recipes",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "run",
+        "--rm",
+        "init"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "NOSH Docker: Check readiness",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "run",
+        "--rm",
+        "readiness"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "NOSH Docker: Start",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "up",
+        "-d",
+        "--wait"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "NOSH Docker: Stop",
+      "type": "process",
+      "command": "docker",
+      "args": [
+        "compose",
+        "down"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,7 +1,59 @@
+x-backend: &backend
+  image: nosh-backend:${NOSH_IMAGE_TAG:-local}
+  build:
+    context: .
+    dockerfile: docker/backend.Dockerfile
+  env_file:
+    - ${NOSH_ENV_FILE:-./Backend/.env}
+  environment:
+    OLLAMA_HOST: ${NOSH_OLLAMA_HOST:-http://host.docker.internal:11434}
+  volumes:
+    - type: bind
+      source: ${NOSH_MODEL_PATH:-./Backend/models/best (1).pt}
+      target: /app/models/best (1).pt
+      read_only: true
+      bind:
+        create_host_path: false
+    - recipe-index:/app/data/chroma_db
+    - model-cache:/home/nosh/.cache
+    - ocr-cache:/home/nosh/.EasyOCR
+
 services:
-  app:
-    image: alpine:3.20
-    working_dir: /app
-    volumes:
-      - .:/app
-    command: sh -c "echo 'NOSH container is ready.' && tail -f /dev/null"
+  backend:
+    <<: *backend
+    ports:
+      - "127.0.0.1:${NOSH_BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+  frontend:
+    image: nosh-frontend:${NOSH_IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports:
+      - "127.0.0.1:${NOSH_FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+  init:
+    <<: *backend
+    profiles: [tools]
+    command: ["sh", "-c", "python -m rag.build_embeddings && python -c 'from vision.ocr import get_reader; get_reader()'"]
+  readiness:
+    <<: *backend
+    profiles: [tools]
+    command: ["python", "scripts/readiness.py"]
+
+volumes:
+  recipe-index:
+  model-cache:
+  ocr-cache:
