@@ -15,6 +15,7 @@ from database.schemas import FindRequest, Recipe
 from database.models import recipes_list, recipe_data
 from database.configurations import collection, user
 from security import get_current_user
+from demo_config import DEMO_INGREDIENTS, is_demo_account
 # also import your recipe model here if your routes use one, for example:
 # from database.models import Recipe
 
@@ -110,7 +111,12 @@ async def generate_saved_recipe(recipe_id: str, current_user: dict = Depends(get
     try:
         # Authentication loads the latest user document for this request.
         # The saved context keeps the cooking request, not pantry availability.
-        result = await run_in_threadpool(run_nosh, current_user.get("ingredients", []),
+        available_ingredients = (
+            DEMO_INGREDIENTS
+            if is_demo_account(current_user)
+            else current_user.get("ingredients", [])
+        )
+        result = await run_in_threadpool(run_nosh, available_ingredients,
             user_query=context.get("user_query", ""), selected_recipe_id=source_id,
             servings=servings, personalization=memory_context(current_user))
     except Exception as exc:

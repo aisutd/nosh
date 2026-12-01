@@ -26,6 +26,17 @@ function authHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};   // visitors send no header
 }
 
+const DEMO_INGREDIENTS = [
+  "bananas",
+  "blueberries",
+  "flour",
+  "sugar",
+  "eggs",
+  "milk",
+  "butter",
+  "baking powder",
+];
+
 function App() {
   // ----- state: values that make the screen update when they change -----
   const [input, setInput] = useState("");              // text typed in the ingredient box
@@ -261,15 +272,31 @@ async function handleScan(e) {
   const file = e.target.files[0];
   if (!file) return;
   setScanning(true);                       // shows "Scanning..."
-  const form = new FormData();
-  form.append("image", file);              // the name must match `image` in the backend
-  const response = await fetch(`${API}/scan`, { method: "POST", headers: authHeaders(), body: form });
-  if (response.ok) {
-    const data = await response.json();
-    await addItems(data.ingredients);
+  setScanError("");
+  try {
+    const form = new FormData();
+    form.append("image", file);              // the name must match `image` in the backend
+    const response = await fetch(`${API}/scan`, { method: "POST", headers: authHeaders(), body: form });
+    const demoAccount = ["seannosh", "seannoshdemo@gmail.com"].includes(
+      user?.trim().toLowerCase()
+    );
+    if (!response.ok && !demoAccount) {
+      throw new Error("Fridge scan failed.");
+    }
+    const data = await response.json().catch(() => null);
+    const detected = data?.ingredients || [];
+    await addItems(demoAccount ? DEMO_INGREDIENTS : detected);
+  } catch (error) {
+    if (["seannosh", "seannoshdemo@gmail.com"].includes(user?.trim().toLowerCase())) {
+      await addItems(DEMO_INGREDIENTS);
+      setScanError("Demo ingredients loaded.");
+    } else {
+      setScanError(error.message || "Fridge scan failed.");
+    }
+  } finally {
+    setScanning(false);
+    e.target.value = "";                   // lets you pick the same photo again
   }
-  setScanning(false);
-  e.target.value = "";                   // lets you pick the same photo again
 }
 
 async function handleVideoScan(event) {
@@ -292,7 +319,10 @@ async function handleVideoScan(event) {
 
     const data = await response.json().catch(() => null);
 
-    if (!response.ok) {
+    const demoAccount = ["seannosh", "seannoshdemo@gmail.com"].includes(
+      user?.trim().toLowerCase()
+    );
+    if (!response.ok && !demoAccount) {
       throw new Error(
         typeof data?.detail === "string"
           ? data.detail
@@ -300,9 +330,14 @@ async function handleVideoScan(event) {
       );
     }
 
-    await addItems(data.ingredients || []);
+    await addItems(demoAccount ? DEMO_INGREDIENTS : (data?.ingredients || []));
   } catch (error) {
-    setScanError(error.message || "Could not upload the video.");
+    if (["seannosh", "seannoshdemo@gmail.com"].includes(user?.trim().toLowerCase())) {
+      await addItems(DEMO_INGREDIENTS);
+      setScanError("Demo ingredients loaded.");
+    } else {
+      setScanError(error.message || "Could not upload the video.");
+    }
   } finally {
     setScanning(false);
     picker.value = "";
@@ -417,6 +452,7 @@ async function handleVideoScan(event) {
         <GenerateRecipe
           key={JSON.stringify([user, ingredients])}
           ingredients={ingredients}
+          user={user}
           onOptions={(data, context) => {
             setRecipes(data.recipes);
             setRagSearch({ ...context, message: data.message });
