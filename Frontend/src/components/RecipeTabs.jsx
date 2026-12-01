@@ -21,7 +21,10 @@ export default function RecipeTabs({ ingredients, steps }) {
       {labels.map((label, index) => <button key={label} type="button"
         role="tab" id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`}
         aria-selected={active === index} tabIndex={active === index ? 0 : -1}
-        onClick={() => setActive(index)} onKeyDown={(event) => navigate(event, index)}>
+        onClick={() => {
+          setActive(index);
+        }}
+        onKeyDown={(event) => navigate(event, index)}>
         {label}
       </button>)}
     </div>
