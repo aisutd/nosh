@@ -248,7 +248,7 @@ The images use Node 22, Python 3.13, and CPU inference inside Linux containers.
 ### 1. Clone and configure
 
 ```sh
-git clone --branch Mock_Main --single-branch https://github.com/aisutd/nosh.git nosh-docker
+git clone --branch main --single-branch https://github.com/aisutd/nosh.git nosh-docker
 cd nosh-docker
 git rev-parse HEAD
 docker version
@@ -258,9 +258,7 @@ mkdir -p Backend/models
 cp /absolute/path/to/best.pt 'Backend/models/best (1).pt'
 ```
 
-These commands require the Docker changes to be merged into `Mock_Main`; while
-reviewing the change, use the Docker implementation branch instead. Skip the
-`.env` copy if you already have configuration. Set `MONGO_URI` to the team's
+Skip the `.env` copy if you already have configuration. Set `MONGO_URI` to the team's
 connection string and `SECRET_KEY` to a private random signing key. Obtain the
 credentials and trained `best.pt` from the team; neither is included in Git.
 Both image and video detection require the exact destination filename
