@@ -2,7 +2,9 @@
 // API fixtures exercise the real live UI without writing to an account.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const origin = 'http://127.0.0.1:5173';
+const origin = process.env.NOSH_TEST_ORIGIN || 'http://127.0.0.1:5173';
+const apiPrefix = process.env.NOSH_TEST_API_PREFIX || '';
+const apiPattern = apiPrefix ? `${origin}${apiPrefix}/**` : '**:8000/**';
 const availability = { required_ingredients: ['pasta', 'tomato', 'fresh basil'], available_ingredients: ['pasta', 'tomato'], missing_ingredients: ['fresh basil'], unresolved_ingredients: [], substitutions: [{ ingredient: 'fresh basil', replacement_ingredients: ['dried basil'], instructions: 'Use dried basil.', limitations: 'Flavor differs.' }], pantry_match: 2/3, coverage: 1 };
 const recipe = { id: 'pasta', title: 'Tomato basil pasta', ingredients: ['200 g pasta', '300 g tomato'], directions: ['Boil pasta.', 'Simmer sauce.'], total_time: '20 minutes', availability };
 (async () => {
@@ -14,9 +16,9 @@ const recipe = { id: 'pasta', title: 'Tomato basil pasta', ingredients: ['200 g 
   await page.addInitScript(() => {
     if (location.pathname !== '/presentation-sample') localStorage.setItem('access_token', 'test-token');
   });
-  await page.route('**:8000/**', async route => {
+  await page.route(apiPattern, async route => {
    if (route.request().frame().url().includes('/presentation-sample')) sampleRequests.push(route.request().url());
-   const url = new URL(route.request().url()); const path = url.pathname;
+   const url = new URL(route.request().url()); const path = url.pathname.slice(apiPrefix.length);
    let json = {};
    if (path === '/health') json = { app: 'nosh' };
    else if (path === '/me') json = { username: 'Presenter' };
@@ -176,7 +178,7 @@ const recipe = { id: 'pasta', title: 'Tomato basil pasta', ingredients: ['200 g 
   })));
   await page.waitForTimeout(300);
   await heading('Cooking help, hands free.').waitFor();
-  await page.route('**:8000/health', route => route.fulfill({ status: 503, json: { detail: 'Test service unavailable' } }));
+  await page.route(apiPrefix ? `${origin}${apiPrefix}/health` : '**:8000/health', route => route.fulfill({ status: 503, json: { detail: 'Test service unavailable' } }));
   await page.getByRole('button', { name: 'Preparation', exact: true }).click();
   await page.getByRole('button', { name: 'Check / Retry readiness' }).click();
   await page.getByText('Backend: Unavailable — start the backend and retry').waitFor();

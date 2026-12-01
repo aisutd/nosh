@@ -31,7 +31,7 @@ async def lifespan(_: FastAPI):
         await client.admin.command('ping')
         print("Connected to MongoDB")
     except Exception as e:
-        print(f"Error connecting to MongoDB: {e}")
+        print(f"MongoDB connection failed ({type(e).__name__}); check credentials and network access.")
     yield
 
 # Initialize FastAPI app and router
