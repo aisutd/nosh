@@ -12,11 +12,19 @@ from retrieval.ingredients import normalize_name
 from vision.video_detector import detect_video_ingredients
 import os
 import tempfile
+from demo_config import DEMO_INGREDIENTS, DEMO_INVENTORY, is_demo_account
 
 router = APIRouter()
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024  # 50 MB
 
+async def prepare_demo_inventory(current_user):
+    for name, stock in DEMO_INVENTORY.items():
+        await inventory.update_one(
+            {"user_id": current_user["_id"], "name": normalize_name(name)},
+            {"$set": stock},
+            upsert=True,
+        )
 
 @router.post("/scan")
 async def scan(image: UploadFile = File(...), current_user: dict = Depends(get_current_user)):
@@ -56,6 +64,14 @@ async def scan(image: UploadFile = File(...), current_user: dict = Depends(get_c
         if item["name"].replace("_", " ").strip()
     })
     quantity_estimates = detections.get("quantity_estimates", {})
+    if is_demo_account(current_user):
+        await prepare_demo_inventory(current_user)
+        return {
+            "ingredients": DEMO_INGREDIENTS,
+            "detections": detections,
+            "warnings": warnings,
+            "demo": True,
+        }
 
     for name in ingredients:
         estimate = quantity_estimates.get(name)
@@ -122,6 +138,15 @@ async def scan_video(
             except OSError:
                 pass
 
+    if is_demo_account(current_user):
+        await prepare_demo_inventory(current_user)
+        return {
+            "ingredients": DEMO_INGREDIENTS,
+            "quantity_estimates": DEMO_INVENTORY,
+            "ingredient_summary": video_result.get("ingredient_summary", []),
+            "detections": video_result,
+            "demo": True,
+        }
     quantity_estimates = {}
 
     for raw_name, estimate in video_result.get("quantity_estimates", {}).items():

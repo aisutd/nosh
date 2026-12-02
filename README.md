@@ -233,54 +233,122 @@ Scanning requires a login token.
 The scan results include detected ingredient names. Video scanning also produces
 tracking-based quantity estimates.
 
-## Docker setup (macOS / Docker Desktop)
+## Docker setup — Windows, Linux, and macOS
 
-See [recorded build and runtime verification](docs/docker-validation.md) for the
-tested source, environment, results, and limitations.
+Docker runs the frontend and backend. MongoDB remains external, and
+Ollama runs on your host computer.
 
-Docker runs the web frontend and backend. MongoDB remains the team's external
-service and Ollama runs on your Mac. You do not need a host Python environment
-or `node_modules` for this setup. Install Docker Desktop with Compose v2 or newer
-and Ollama, start both, and allow several GB of disk space for images, models,
-and the recipe index. Initial downloads and indexing can take several minutes.
-The images use Node 22, Python 3.13, and CPU inference inside Linux containers.
+You do not need a local Python virtual environment or `node_modules`.
+The images include Node 22, Python 3.13, and CPU-based detection.
 
-### 1. Clone and configure
+See [recorded verification](docs/docker-validation.md) for tested
+environments and results. Instructions alone do not establish that a
+platform has passed runtime testing.
+
+### 1. Install and start prerequisites
+
+Install:
+
+- Git
+- Docker Desktop with Docker Compose v2
+- Ollama
+
+Start Docker Desktop before continuing.
+
+**Windows:** Use Docker Desktop with its WSL 2 backend and Linux containers.
+Run the Windows commands below in PowerShell.
+
+**macOS:** Start Docker Desktop and the Ollama application.
+Run commands in Terminal.
+
+**Linux:** These instructions cover Docker Desktop on Ubuntu.
+Run commands in Bash. Standalone Docker Engine requires separate
+networking configuration and validation.
+
+On Linux, select Docker Desktop's context:
+
+```sh
+docker context use desktop-linux
+```
+
+Use the same context throughout setup. Do not use `sudo` with this
+Docker Desktop context.
+
+Verify Docker:
+
+```sh
+docker version
+docker compose version
+```
+
+Allow several GB of disk space for images, Ollama models, downloaded
+models, and the recipe index. Initial setup can take several minutes.
+
+### 2. Clone the repository
+
+Run on any platform:
 
 ```sh
 git clone --branch main --single-branch https://github.com/aisutd/nosh.git nosh-docker
 cd nosh-docker
 git rev-parse HEAD
-docker version
-docker compose version
-cp Backend/.env.example Backend/.env
-mkdir -p Backend/models
-cp /absolute/path/to/best.pt 'Backend/models/best (1).pt'
 ```
 
-Skip the `.env` copy if you already have configuration. Set `MONGO_URI` to the team's
-connection string and `SECRET_KEY` to a private random signing key. Obtain the
-credentials and trained `best.pt` from the team; neither is included in Git.
-Both image and video detection require the exact destination filename
-**`Backend/models/best (1).pt`**. Compose mounts it read-only at
-`/app/models/best (1).pt`; missing weights cause startup to fail rather than
-silently creating a directory. MongoDB Atlas must allow your network and account.
+Run all remaining Compose commands from this repository root.
 
-Generate a signing key without installing Python locally:
+### 3. Configure secrets and model weights
+
+Obtain the MongoDB connection string and trained weights privately from
+the team. Neither is included in Git.
+
+#### Windows — PowerShell
+
+```powershell
+Copy-Item Backend/.env.example Backend/.env
+New-Item -ItemType Directory -Force Backend/models
+Copy-Item "C:\path\to\best.pt" "Backend/models/best (1).pt"
+```
+
+#### macOS / Linux — Terminal or Bash
 
 ```sh
-docker run --rm python:3.13-slim-bookworm python -c 'import secrets; print(secrets.token_hex(32))'
+cp Backend/.env.example Backend/.env
+mkdir -p Backend/models
+cp "/absolute/path/to/best.pt" "Backend/models/best (1).pt"
 ```
 
-Store that value in `Backend/.env`. Optional `DEEPGRAM_API_KEY` is required only
-for native mobile audio transcription, not browser speech recognition.
-Never commit `.env`, model weights, or tokens. Avoid sharing `docker compose config`
-output: it resolves and can display environment secrets.
+Replace the source model path with its actual location.
+Skip the `.env` copy if that file already exists.
 
-### 2. Prepare Mac Ollama
+Edit `Backend/.env` and configure:
 
-Start the Ollama application (or run `ollama serve` in a separate terminal if it
-is not already running), then:
+- `MONGO_URI`: the team's MongoDB connection string.
+- `SECRET_KEY`: a private random signing key.
+- `DEEPGRAM_API_KEY`: optional; required for native mobile transcription.
+
+Generate a signing key on any platform without installing Python locally:
+
+```sh
+docker run --rm python:3.13-slim-bookworm python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Copy the output into `Backend/.env` as `SECRET_KEY=...`.
+
+Both image and video detection require this exact destination:
+
+```text
+Backend/models/best (1).pt
+```
+
+Compose mounts it read-only at `/app/models/best (1).pt`.
+MongoDB Atlas must allow your network and account.
+
+Never commit secrets, tokens, or model weights. Do not share
+`docker compose config` output; it can contain resolved secrets.
+
+### 4. Prepare Ollama
+
+Start Ollama on your host computer, then install the required models:
 
 ```sh
 ollama pull llama3.2
@@ -288,19 +356,76 @@ ollama pull gemma2
 ollama list
 ```
 
-Containers connect through `http://host.docker.internal:11434`. The readiness
-command below checks access from Docker, not just from the Mac. See
-[Docker host networking documentation](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
-and [Ollama configuration](https://docs.ollama.com/faq) if connectivity fails.
-Do not start a second Ollama process on an occupied port. If a bind-address
-change is needed, understand that binding to `0.0.0.0` can also expose Ollama to
-your local network; use your firewall to restrict access.
+Keep Ollama running while using NOSH. If running `ollama serve` in a
+terminal, leave that terminal open. Do not start another server on an
+already occupied port.
 
-### 3. Build, initialize, and start
+Containers connect to:
 
-Run all Compose commands from the repository root. In VS Code, **Terminal →
-Run Task → NOSH Docker: …** exposes the same build, initialization, readiness,
-start, and stop commands. Run initialization before starting on first setup:
+```text
+http://host.docker.internal:11434
+```
+
+The readiness command in the next section verifies this connection
+from inside Docker.
+
+#### If Docker cannot reach Ollama
+
+Ollama's listening address is controlled by `OLLAMA_HOST`.
+Changing it to `0.0.0.0:11434` also exposes it on host network interfaces;
+restrict access with your firewall.
+
+**Windows:** Quit Ollama from the system tray. Add this user environment
+variable through “Edit environment variables for your account,” then
+restart Ollama:
+
+```text
+OLLAMA_HOST=0.0.0.0:11434
+```
+
+**macOS:** Set the variable, then quit and reopen the Ollama application:
+
+```sh
+launchctl setenv OLLAMA_HOST "0.0.0.0:11434"
+```
+
+**Linux with a systemd Ollama service:** Run:
+
+```sh
+sudo systemctl edit ollama.service
+```
+
+Add:
+
+```ini
+[Service]
+Environment="OLLAMA_HOST=0.0.0.0:11434"
+```
+
+Then apply the change:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl restart ollama
+```
+
+**Ubuntu Snap installation used during project testing:** If Ollama is
+not already serving, run this in a separate terminal:
+
+```sh
+OLLAMA_HOST=0.0.0.0:11434 OLLAMA_MODELS=/var/snap/ollama/common/models ollama serve
+```
+
+The Snap model path applies only to that installation. Keep the terminal
+open and verify that `ollama list` shows both required models.
+
+See [Ollama configuration](https://docs.ollama.com/faq) and
+[Docker Desktop networking](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
+for additional troubleshooting.
+
+### 5. Build, initialize, and start
+
+These commands work in PowerShell, Bash, and macOS Terminal:
 
 ```sh
 docker compose build --pull --no-cache
@@ -310,94 +435,217 @@ docker compose up -d --wait
 docker compose ps
 ```
 
-`init` builds the recipe index from the tracked CSV and downloads embedding and
-OCR models into named volumes. Run it before first startup and after recipe data
-changes; stop the backend before rebuilding an existing index. Initialization is
-explicit so normal restarts never repeat it. Model downloads need internet access.
+Stop and resolve any failed initialization or readiness check before
+continuing.
 
-Open [the app](http://localhost:5173), [the presentation](http://localhost:5173/presentation),
-or [API docs](http://localhost:8000/docs). The frontend proxies `/api` to the backend,
-so browser API calls continue to work when you change the frontend port.
+`init` builds the recipe index from the tracked CSV and downloads
+embedding and OCR models into named volumes.
 
-Container health checks only confirm HTTP startup. `readiness` separately checks
-configuration, authenticated MongoDB reads, required Ollama models, YOLO inference,
-recipe retrieval, and installed OCR models. It exits nonzero with a named remedy
-if any dependency fails, without printing connection strings. It does not prove
-LLM response quality or microphone access; test those in the app.
+Run initialization:
 
-### 4. Verify from a fresh clone
+- On first setup.
+- After changing recipe data.
+- After deleting the project's index or model-cache volumes.
 
-Use another clone, supply only the documented private configuration and weights,
-and use an isolated project name and image tag. Do not copy `.venv`, `node_modules`,
-`dist`, or a previously generated Chroma index. In that terminal:
+Stop the backend before rebuilding an existing index:
+
+```sh
+docker compose stop backend
+docker compose run --rm init
+docker compose run --rm readiness
+docker compose up -d --wait
+```
+
+Normal restarts do not require initialization.
+
+### 6. Open and verify the app
+
+Default addresses:
+
+- App: http://localhost:5173
+- Presentation: http://localhost:5173/presentation
+- API docs: http://localhost:8000/docs
+
+Use Google Chrome for browser voice testing and allow microphone access.
+
+The frontend proxies `/api` requests to the backend.
+
+Container health checks confirm HTTP startup. The separate `readiness`
+command checks configuration, MongoDB access, Ollama models, detection
+weights, recipe retrieval, and OCR models.
+
+Use a dedicated test account to verify:
+
+1. Sign-in.
+2. Image and video scanning.
+3. Recipe search.
+4. Saving and opening recipes.
+5. Serving adjustments.
+6. Voice questions.
+7. Marking a recipe cooked and inventory deductions.
+8. Refreshing `/presentation`.
+
+A healthy container alone does not prove these flows work.
+
+An optional API smoke check is available:
+
+```sh
+docker compose exec backend python scripts/smoke.py
+```
+
+It creates a temporary test account and exercises the API with synthetic
+uploads. It does not test a real microphone or photo detection accuracy.
+Shared recipe sources saved through the normal API remain.
+
+### 7. Verify an isolated fresh clone
+
+Use a second clone and supply only the private configuration and weights.
+Do not copy `.venv`, `node_modules`, `dist`, or an existing Chroma index.
+
+Set these variables in the terminal where you will run Compose.
+
+#### Windows — PowerShell
+
+```powershell
+$env:COMPOSE_PROJECT_NAME = "nosh-clean-check"
+$env:NOSH_IMAGE_TAG = "clean-check"
+$env:NOSH_FRONTEND_PORT = "5174"
+$env:NOSH_BACKEND_PORT = "8001"
+```
+
+#### macOS / Linux — Terminal or Bash
 
 ```sh
 export COMPOSE_PROJECT_NAME=nosh-clean-check
 export NOSH_IMAGE_TAG=clean-check
 export NOSH_FRONTEND_PORT=5174
 export NOSH_BACKEND_PORT=8001
+```
+
+Then run on any platform:
+
+```sh
 git rev-parse HEAD
 docker compose build --pull --no-cache
 docker compose run --rm init
 docker compose run --rm readiness
 docker compose up -d --wait
-curl --fail http://localhost:5174/api/health
-curl --fail --output /dev/null http://localhost:5174/presentation
 docker compose ps
 ```
 
-Use a dedicated test account to verify sign-in, image and video scanning, recipe
-retrieval, saving/opening recipes, serving adjustments, voice questions, marking
-cooked, and inventory deductions. Grant browser microphone access on localhost.
-Confirm refreshing `/presentation` still loads the app. Changes should affect
-only the test account's pantry and inventory; do not delete shared recipe records.
-For a repeatable API smoke check, run `docker compose exec backend python scripts/smoke.py`.
-It creates a unique test account, exercises image/video uploads with synthetic fixtures,
-retrieval, saving, serving selection, text voice turns, and inventory consumption,
-then deletes only that account and its inventory. Shared recipe sources persisted by
-the normal save API remain. This does not measure photo detection accuracy or test
-an actual microphone.
+#### Windows checks
 
-Record the commit, platform, build result, readiness results, and any failed flows.
-A successful image build alone does not prove the services are usable.
+```powershell
+curl.exe --fail http://localhost:5174/api/health
+curl.exe --fail --output NUL http://localhost:5174/presentation
+```
 
-### Configuration and troubleshooting
+#### macOS / Linux checks
 
-Compose supports these shell variables (or entries in a private root `.env`):
+```sh
+curl --fail http://localhost:5174/api/health
+curl --fail --output /dev/null http://localhost:5174/presentation
+```
+
+Open http://localhost:5174/presentation and repeat the app walkthrough.
+
+Record the commit, operating system, build result, readiness results,
+and any failed flows in `docs/docker-validation.md`.
+
+These environment variables apply to the current terminal session.
+Set them again if you open another terminal to manage this test project.
+
+### Configuration
+
+Compose supports shell variables or entries in a private repository-root
+`.env` file. `Backend/.env` contains backend application secrets.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `NOSH_ENV_FILE` | `./Backend/.env` | Backend secrets file |
-| `NOSH_MODEL_PATH` | `./Backend/models/best (1).pt` | Trained weights on host |
+| `NOSH_MODEL_PATH` | `./Backend/models/best (1).pt` | Host model weights |
 | `NOSH_OLLAMA_HOST` | `http://host.docker.internal:11434` | Ollama address from containers |
-| `NOSH_FRONTEND_PORT` | `5173` | Local web port |
-| `NOSH_BACKEND_PORT` | `8000` | Local API port |
-| `NOSH_IMAGE_TAG` | `local` | Separate images for verification |
-| `COMPOSE_PROJECT_NAME` | Derived from folder | Separate containers and volumes |
+| `NOSH_FRONTEND_PORT` | `5173` | Local frontend port |
+| `NOSH_BACKEND_PORT` | `8000` | Local backend port |
+| `NOSH_IMAGE_TAG` | `local` | Image tag |
+| `COMPOSE_PROJECT_NAME` | Derived from folder | Container and volume isolation |
 
-Ports bind to localhost. This setup does not expose the app to a physical phone
-on Wi-Fi; use the documented development setup for that. Configuration changes
-require `docker compose up -d --force-recreate`; source changes require a rebuild.
-Do not run `init` while the backend is using that same index volume.
+Ports bind to localhost. This configuration does not expose the app
+to a physical phone over Wi-Fi; use the development setup for that.
+
+For occupied ports, use the overrides above.
+
+### Updating and restarting
+
+For a normal restart:
+
+```sh
+docker compose up -d --wait
+```
+
+After frontend or backend source changes:
+
+```sh
+docker compose up -d --build --wait
+```
+
+After changing backend environment configuration:
+
+```sh
+docker compose up -d --force-recreate --wait
+```
+
+Frontend `VITE_*` settings are build-time settings and require rebuilding
+the frontend.
+
+After recipe CSV changes, rebuild the backend image and index:
+
+```sh
+docker compose stop backend
+docker compose build backend
+docker compose run --rm init
+docker compose run --rm readiness
+docker compose up -d --wait
+```
+
+Do not run `init` while the backend is using the same index volume.
+
+### Logs and troubleshooting
 
 ```sh
 docker compose logs --tail=100 frontend backend
 docker compose run --rm readiness
+```
+
+- MongoDB failure: check credentials, network allowlisting, and permissions.
+- Missing detection weights: verify the exact host filename and mount path.
+- Missing index or OCR models: run initialization.
+- Ollama failure: confirm both models are installed and reachable from Docker.
+- Slow generation: check `ollama ps`; CPU inference can take substantially
+  longer than GPU inference.
+
+Keep Docker Desktop and Ollama running while using the app.
+
+### Stop and cleanup
+
+Stop the project:
+
+```sh
 docker compose down
 ```
 
-`down` removes containers and the project network, preserving generated data.
-`docker compose down --volumes` also deletes **this project's** recipe index and
-model caches, requiring initialization again; it does not delete MongoDB data or
-host weights. Only use it when you intentionally want to reset that project.
-Never use a global Docker prune command to clean up this app.
+This preserves the project's recipe index and model caches.
 
-For occupied ports, set the overrides above instead of stopping unrelated apps.
-For MongoDB failures, check credentials, network allowlisting, and permissions.
-For missing recipes/OCR models, run `init`. For Ollama failures, check that both
-models are installed and the container can reach the Mac. Container scan inference
-uses CPU and may be slower than host inference. This setup targets Docker Desktop
-on Apple Silicon; other platforms require their own build and runtime validation.
+To intentionally remove those volumes as well:
+
+```sh
+docker compose down --volumes
+```
+
+Removing volumes requires initialization again. It does not delete
+MongoDB data or host model weights.
+
+Do not use global Docker prune commands to clean up this project.
 
 ## Adding an endpoint
 

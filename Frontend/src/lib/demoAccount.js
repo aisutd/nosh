@@ -9,6 +9,7 @@ export const DEMO_INGREDIENTS = [
   "milk",
   "butter",
   "baking powder",
+  "blueberry pie filling",
 ];
 
 export const DEMO_QUERY = "blueberry muffin";
