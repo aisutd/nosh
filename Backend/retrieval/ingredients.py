@@ -92,6 +92,13 @@ def normalize_name(value):
                    r'finely|roughly|lightly|thinly|freshly|coarsely|firmly|evenly|into)\b', '', value)
     # Strip trailing purpose phrases: "for garnish", "for decoration", "for serving", etc.
     value = re.sub(r'\s+for\s+\w+$', '', value)
+    # Remove preparation alternatives and the purposes used by this recipe.
+    value = re.sub(r'^\s*or\s+', '', value)
+    value = re.sub(
+        r'\s+for\s+(?:crumb topping|coating blueberries)\s*$',
+        '',
+        value,
+    )
     value = ' '.join(value.split()).strip(' .–—-')
     if value in ALIASES:
         return ALIASES[value]

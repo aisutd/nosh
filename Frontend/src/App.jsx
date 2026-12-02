@@ -156,7 +156,7 @@ useEffect(() => {
     try {
       const scannedItems = demoAccount ? DEMO_INGREDIENTS : e.detail;
       await addItems(scannedItems);
-      confirmScan(scannedItems, demoAccount ? "demo" : null);
+      if (!demoAccount) confirmScan(scannedItems, null);
     } catch {
       setScanError("Scan completed, but the pantry could not be updated. Please retry.");
     }
@@ -317,7 +317,7 @@ async function uploadScan(picker, media, endpoint) {
       if (!demoAccount) throw error;
     }
     await addItems(scannedItems);
-    confirmScan(scannedItems, demoAccount ? "demo" : media);
+    if (!demoAccount) confirmScan(scannedItems, media);
     demoStatus("Scan", "success");
   } catch (error) {
     setScanError(error.message || `Could not upload the ${description}.`);

@@ -1,4 +1,3 @@
-import VoiceAgent from '../components/VoiceAgent.jsx';
 import { API, authHeaders } from '../lib/api';
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -7,6 +6,7 @@ import RecipeTabs from "../components/RecipeTabs";
 import RecipeIngredients from "../components/RecipeIngredients";
 import "./RagCook.css";
 import { demoStatus } from "../lib/demo";
+import PresentationVoice from "../components/PresentationVoice";
 
 export default function RagCook({ savedId = null, title = null, image = null, ingredients = [], sourceRecipe = null}) {
   const { id } = useParams();
@@ -149,8 +149,9 @@ export default function RagCook({ savedId = null, title = null, image = null, in
         {steps.map((step, i) => <li key={i}>{step}</li>)}
       </ol>
 
-      <VoiceAgent
+      <PresentationVoice
         key={result.recipe}
+        recipeTitle={title || sourceRecipe?.title || context?.title}
         recipe={result.recipe}
         ingredients={context?.ingredients || ingredients}
       />

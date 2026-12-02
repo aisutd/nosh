@@ -36,6 +36,20 @@ export default function GenerateRecipe({ ingredients, onOptions, demoAccount }) 
         throw new Error(typeof detail === "string" ? detail : "Could not generate a recipe. Please try again.");
       }
       if (!data?.status) throw new Error("The server returned an unexpected recipe response.");
+
+      // Put the blueberry muffin first for the demo account.
+      if (demoAccount && Array.isArray(data.recipes)) {
+        const isDemoRecipe = recipe =>
+          String(recipe.title ?? recipe.recipe_name ?? "")
+            .trim()
+            .toLowerCase() === "blue blueberry muffins";
+
+        data.recipes = [
+          ...data.recipes.filter(isDemoRecipe),
+          ...data.recipes.filter(recipe => !isDemoRecipe(recipe)),
+        ];
+      }
+
       demoStatus("Recipes", "success");
       onOptions(data, { ingredients: [...searchIngredients], user_query: searchQuery });
     } catch (err) {

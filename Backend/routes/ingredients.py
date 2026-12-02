@@ -6,6 +6,7 @@ from database.configurations import inventory
 from retrieval.ingredients import normalize_name
 from fastapi.concurrency import run_in_threadpool
 from retrieval.ingredient_validation import validate_ingredient
+from demo_config import DEMO_INVENTORY, is_demo_account
 
 router = APIRouter()
 
@@ -44,9 +45,17 @@ async def add_ingredients(
         {"$addToSet": {"ingredients": item}},
     )
 
+    initial_stock = {"quantity": 1, "unit": "count"}
+
+    if is_demo_account(current_user):
+        initial_stock = DEMO_INVENTORY.get(
+            normalize_name(item),
+            initial_stock,
+        )
+
     await inventory.update_one(
         {"user_id": current_user["_id"], "name": item},
-        {"$setOnInsert": {"quantity": 1, "unit": "count"}},
+        {"$setOnInsert": initial_stock},
         upsert=True,
     )
 

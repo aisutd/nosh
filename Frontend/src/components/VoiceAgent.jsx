@@ -167,7 +167,7 @@ function VoiceConversation({ ingredients = [], recipe = '', presentationReply })
     const timeout = setTimeout(() => controller.abort(), 45000);
     try {
       let data;
-      if (import.meta.env.VITE_PRESENTATION_DEMO === 'true' && presentationReply) {
+      if (presentationReply) {
         data = presentationReply(message, session.current);
       } else {
         const response = await fetch(`${API}/voice/turn`, {
