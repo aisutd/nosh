@@ -1,5 +1,6 @@
 import ScanConfirmation from './components/ScanConfirmation';
 import useScanConfirmation from './hooks/useScanConfirmation';
+import { lazy, Suspense } from 'react';
 import { API } from './lib/api';
 import { useState, useEffect, useRef, useCallback} from 'react'
 import { Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom'
@@ -31,6 +32,10 @@ function authHeaders() {
   const token = localStorage.getItem("access_token");
   return token ? { Authorization: `Bearer ${token}` } : {};   // visitors send no header
 }
+
+const BananaMuffinPresentation = import.meta.env.VITE_PRESENTATION_DEMO === 'true'
+  ? lazy(() => import('./presentation/BananaMuffinPresentation.jsx'))
+  : null;
 
 function App() {
   const { confirmation, confirm: confirmScan, dismiss: dismissScan } = useScanConfirmation();
@@ -447,6 +452,9 @@ async function uploadScan(picker, media, endpoint) {
     <>               
       <ScanConfirmation confirmation={confirmation} onDismiss={dismissScan} />
       <Routes>
+        {BananaMuffinPresentation && <Route path="/presentation/voice" element={
+          <Suspense fallback={<p>Loading presentation…</p>}><BananaMuffinPresentation /></Suspense>
+        } />}
         <Route path="/" element={user ? home : <Home />} />   {/* logged in: pantry, visitor: landing page */}
         <Route path="/intro" element={<Home />} />
         <Route path="/pantry" element={home} />

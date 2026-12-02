@@ -25,11 +25,11 @@ function speechText(text) {
 }
 
 export default function VoiceAgent(props) {
-  if (window.ReactNativeWebView?.postMessage) return <NativeVoiceAgent {...props} />;
+  if (!props.presentationReply && window.ReactNativeWebView?.postMessage) return <NativeVoiceAgent {...props} />;
   return <VoiceConversation key={props.recipe ?? ''} {...props} />;
 }
 
-function VoiceConversation({ ingredients = [], recipe = '' }) {
+function VoiceConversation({ ingredients = [], recipe = '', presentationReply }) {
   const [activeRecipe, setActiveRecipe] = useState(recipe);
   const [draft, setDraft] = useState('');
   const [interim, setInterim] = useState('');
@@ -166,13 +166,18 @@ function VoiceConversation({ ingredients = [], recipe = '' }) {
     request.current = controller;
     const timeout = setTimeout(() => controller.abort(), 45000);
     try {
-      const response = await fetch(`${API}/voice/turn`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ message, ingredients: latest.current.ingredients, ...session.current }),
-        signal: controller.signal,
-      });
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'NOSH could not respond. Try again.');
+      let data;
+      if (import.meta.env.VITE_PRESENTATION_DEMO === 'true' && presentationReply) {
+        data = presentationReply(message, session.current);
+      } else {
+        const response = await fetch(`${API}/voice/turn`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          body: JSON.stringify({ message, ingredients: latest.current.ingredients, ...session.current }),
+          signal: controller.signal,
+        });
+        data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'NOSH could not respond. Try again.');
+      }
       if (typeof data?.answer !== 'string' || !Number.isInteger(data.step)) throw new Error('Unexpected NOSH response. Try again.');
       if (request.current !== controller || controller.signal.aborted) return;
       const nextRecipe = data.recipe ?? session.current.recipe;
@@ -323,6 +328,6 @@ function VoiceConversation({ ingredients = [], recipe = '' }) {
     <div className="voice-controls">
       {['Start cooking', 'Previous step', 'Next step', 'Repeat'].map(command => <button key={command} disabled={busy} onClick={() => void send(command)}>{command}</button>)}
     </div>
-    {activeRecipe && <CookingFeedback key={activeRecipe} recipeTitle={activeRecipe.split("\n")[0].replace(/^Recipe Name:\s*/i, "").slice(0, 200)} />}
+    {!presentationReply && activeRecipe && <CookingFeedback key={activeRecipe} recipeTitle={activeRecipe.split("\n")[0].replace(/^Recipe Name:\s*/i, "").slice(0, 200)} />}
   </section>;
 }
